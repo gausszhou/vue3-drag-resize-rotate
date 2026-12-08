@@ -258,8 +258,14 @@ describe("VueDragResizeRotate 交互行为", () => {
       expect(wrapper.emitted("rotatestop").at(-1)).toEqual([90]);
     });
 
-    it("当前实现中旋转起始也由 onResizeStart 控制", () => {
-      // 注意：组件声明了 onRotateStart，但 handleDown 只调用了 onResizeStart
+    it("onRotateStart 返回 false 时阻止旋转", () => {
+      wrapper = mountComponent({ rotatable: true, onRotateStart: () => false });
+      sizeOf(wrapper.element, 200, 200, 0, 0);
+      wrapper.vm.handleDown("rot", { type: "mousedown", pageX: 200, pageY: 200, which: 1 });
+      expect(wrapper.vm.rotating).toBe(false);
+    });
+
+    it("onResizeStart 返回 false 时仍可阻止旋转（向后兼容）", () => {
       wrapper = mountComponent({ rotatable: true, onResizeStart: () => false });
       sizeOf(wrapper.element, 200, 200, 0, 0);
       wrapper.vm.handleDown("rot", { type: "mousedown", pageX: 200, pageY: 200, which: 1 });

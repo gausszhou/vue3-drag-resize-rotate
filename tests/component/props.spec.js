@@ -140,6 +140,22 @@ describe("VueDragResizeRotate 组件约定", () => {
       await wrapper.setProps({ z: 10 });
       expect(wrapper.vm.zIndex).toBe(10);
     });
+
+    it("外部坐标按逻辑像素对齐网格，不受 scaleRatio 影响", async () => {
+      wrapper = mountComponent({ scaleRatio: 2, grid: [20, 20] });
+
+      await wrapper.setProps({ x: 30 });
+      expect(wrapper.vm.left).toBe(40);
+
+      await wrapper.setProps({ y: 30 });
+      expect(wrapper.vm.top).toBe(40);
+
+      await wrapper.setProps({ w: 30 });
+      expect(wrapper.vm.width).toBe(40);
+
+      await wrapper.setProps({ h: 30 });
+      expect(wrapper.vm.height).toBe(40);
+    });
   });
 
   describe("纵横比", () => {

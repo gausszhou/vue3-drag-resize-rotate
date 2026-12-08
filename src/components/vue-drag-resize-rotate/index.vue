@@ -793,6 +793,10 @@ export default {
       if (this.onResizeStart(handle, e) === false) {
         return false;
       }
+      // 旋转手柄使用独立的 onRotateStart 回调
+      if (handle === "rot" && this.onRotateStart(handle, e) === false) {
+        return false;
+      }
       if (e.stopPropagation) e.stopPropagation();
       this.handle = handle;
       // 新增旋转手柄
@@ -967,16 +971,16 @@ export default {
       await this.snapCheck();
       $emit(this, "dragging", this.left, this.top);
     },
-    // 外部传参改动x
+    // 外部传参改动x（x/y/w/h 均为逻辑坐标，不做 scaleRatio 换算）
     moveHorizontally(val) {
-      const [deltaX, ] = snapToGrid(this.grid, val, this.top, this.scale);
+      const [deltaX, ] = snapToGrid(this.grid, val, this.top);
       const left = restrictToBounds(deltaX, this.bounds.minLeft, this.bounds.maxLeft);
       this.left = left;
       this.right = this.parentWidth - this.width - left;
     },
     // 外部传参改动y
     moveVertically(val) {
-      const [, deltaY] = snapToGrid(this.grid, this.left, val, this.scale);
+      const [, deltaY] = snapToGrid(this.grid, this.left, val);
       const top = restrictToBounds(deltaY, this.bounds.minTop, this.bounds.maxTop);
       this.top = top;
       this.bottom = this.parentHeight - this.height - top;
@@ -1136,7 +1140,7 @@ export default {
       $emit(this, "resizing", this.left, this.top, this.width, this.height);
     },
     changeWidth(val) {
-      const [newWidth, ] = snapToGrid(this.grid, val, 0, this.scale);
+      const [newWidth, ] = snapToGrid(this.grid, val, 0);
       // const right = restrictToBounds(
       //   this.parentWidth - newWidth - this.left,
       //   this.bounds.minRight,
@@ -1155,7 +1159,7 @@ export default {
       this.height = height;
     },
     changeHeight(val) {
-      const [, newHeight] = snapToGrid(this.grid, 0, val, this.scale);
+      const [, newHeight] = snapToGrid(this.grid, 0, val);
       // const bottom = restrictToBounds(
       //   this.parentHeight - newHeight - this.top,
       //   this.bounds.minBottom,
