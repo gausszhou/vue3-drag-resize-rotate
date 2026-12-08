@@ -454,4 +454,71 @@ describe("VueDragResizeRotate 交互行为", () => {
       ).toEqual({ x: 56, y: 78 });
     });
   });
+
+  describe("触摸激活（#35）", () => {
+    function touchEvent(type, x, y, target) {
+      const point = { pageX: x, pageY: y, clientX: x, clientY: y };
+      return {
+        type,
+        target,
+        which: 1,
+        touches: type === "touchend" ? [] : [point],
+        changedTouches: [point]
+      };
+    }
+
+    it("触摸点击时不在 touchstart 改变 DOM，click 之后再激活", async () => {
+      wrapper = mountComponent();
+      const inner = document.createElement("button");
+      const clickSpy = vi.fn();
+      inner.addEventListener("click", clickSpy);
+      wrapper.element.appendChild(inner);
+
+      wrapper.vm.elementTouchDown(touchEvent("touchstart", 10, 10, inner));
+
+      // 关键：touchstart 阶段不能激活，否则 iOS 会丢弃随后的 click
+      expect(wrapper.vm.enabled).toBe(false);
+      expect(wrapper.vm.dragging).toBe(false);
+      expect(wrapper.vm.pendingTouchActivate).toBe(true);
+
+      await wrapper.vm.handleUp(touchEvent("touchend", 10, 10));
+      inner.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+      expect(wrapper.vm.enabled).toBe(false);
+
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(wrapper.vm.enabled).toBe(true);
+      expect(wrapper.emitted("activated")).toHaveLength(1);
+    });
+
+    it("触摸移动超过阈值后才激活并开始拖拽", async () => {
+      wrapper = mountComponent();
+      wrapper.vm.elementTouchDown(touchEvent("touchstart", 100, 100, wrapper.element));
+      expect(wrapper.vm.enabled).toBe(false);
+      expect(wrapper.vm.dragging).toBe(false);
+
+      wrapper.vm.move(touchEvent("touchmove", 80, 70));
+      await flushPromises();
+
+      expect(wrapper.vm.enabled).toBe(true);
+      expect(wrapper.vm.dragging).toBe(true);
+      expect(wrapper.vm.left).toBe(-20);
+      expect(wrapper.vm.top).toBe(-30);
+
+      await wrapper.vm.handleUp(touchEvent("touchend", 80, 70));
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(wrapper.emitted("activated")).toHaveLength(1);
+    });
+
+    it("微小移动不会开始拖拽，仍按点击处理", () => {
+      wrapper = mountComponent();
+      wrapper.vm.elementTouchDown(touchEvent("touchstart", 100, 100, wrapper.element));
+      wrapper.vm.move(touchEvent("touchmove", 102, 101));
+
+      expect(wrapper.vm.touchMoved).toBe(false);
+      expect(wrapper.vm.dragging).toBe(false);
+      expect(wrapper.vm.enabled).toBe(false);
+    });
+  });
 });

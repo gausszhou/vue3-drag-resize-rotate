@@ -331,6 +331,11 @@ export default {
       // 父元素左上角的坐标值
       parentX: 0,
       parentY: 0,
+      // 触摸手势状态：延迟到 click 之后激活，避免 iOS 丢弃首次 click（#35）
+      pendingTouchActivate: false,
+      pendingTouchDrag: false,
+      touchStart: null,
+      touchMoved: false,
     };
   },
   computed: {
@@ -625,6 +630,13 @@ export default {
       }
       $emit(this, "resizestop", this.left, this.top, this.width, this.height);
     },
+    // 激活组件（桌面端 mousedown 立即调用；触摸端延迟到 click 之后）
+    activate() {
+      if (this.enabled) return;
+      this.enabled = true;
+      $emit(this, "activated");
+      $emit(this, "update:active", true);
+    },
     // 重置边界和鼠标状态
     resetBoundsAndMouseState() {
       this.mouseClickPosition = {
@@ -710,22 +722,34 @@ export default {
         if (this.onDragStart(e) === false) {
           return;
         }
-        
-        if (!this.enabled) {
-          this.enabled = true;
-          $emit(this, "activated");
-          $emit(this, "update:active", true);
+        const isTouch = eventsFor === events.touch;
+        if (!isTouch) {
+          this.activate();
+        } else {
+          // 触摸时先不改变 DOM，等 touchend 后的原生 click 派发完成再激活，
+          // 否则 iOS 会因为事件链中的 DOM 变化丢弃首次 click（#35）
+          this.pendingTouchActivate = !this.enabled;
+          this.pendingTouchDrag = false;
+          this.touchMoved = false;
+          const point = e.touches && e.touches[0];
+          this.touchStart = point ? { x: point.pageX, y: point.pageY } : null;
         }
         if (
           (this.dragHandle && !matchesSelectorToParentElements(target, this.dragHandle, this.$el)) ||
           (this.dragCancel && matchesSelectorToParentElements(target, this.dragCancel, this.$el))
         ) {
           this.dragging = false;
+          this.pendingTouchActivate = false;
+          this.pendingTouchDrag = false;
           return;
         }
 
         if (this.draggable) {
-          this.dragging = true;
+          if (isTouch) {
+            this.pendingTouchDrag = true;
+          } else {
+            this.dragging = true;
+          }
         }
         //  按下鼠标表示保存当前状态
         this.mouseClickPosition.mouseX = e.touches ? e.touches[0].pageX : e.pageX;
@@ -923,6 +947,24 @@ export default {
     },
     // 移动
     move(e) {
+      // 触摸尚未确定是点击还是拖动：超过阈值后才激活并开始拖拽（#35）
+      if (eventsFor === events.touch && (this.pendingTouchDrag || this.pendingTouchActivate)) {
+        const point = e.touches && e.touches[0];
+        if (point && this.touchStart) {
+          const dx = point.pageX - this.touchStart.x;
+          const dy = point.pageY - this.touchStart.y;
+          if (Math.sqrt(dx * dx + dy * dy) > 3) {
+            this.touchMoved = true;
+            this.pendingTouchActivate = false;
+            this.activate();
+            if (this.pendingTouchDrag) {
+              this.pendingTouchDrag = false;
+              this.dragging = true;
+            }
+          }
+        }
+        if (!this.touchMoved) return;
+      }
       if (this.resizing) {
         this.handleResize(e);
       } else if (this.dragging) {
@@ -1256,6 +1298,20 @@ export default {
       }
       this.resetBoundsAndMouseState();
       removeEvent(document.documentElement, eventsFor.move, this.move);
+      // 触摸点击：等原生 click 派发完成后再激活，避免 iOS 因为事件链中的 DOM 变化丢弃首次 click（#35）
+      if (eventsFor === events.touch) {
+        if (this.pendingTouchActivate && !this.touchMoved) {
+          setTimeout(() => {
+            if (this.$el && this.$el.isConnected) {
+              this.activate();
+            }
+          }, 0);
+        }
+        this.pendingTouchActivate = false;
+        this.pendingTouchDrag = false;
+        this.touchStart = null;
+        this.touchMoved = false;
+      }
     },
     // 新增方法 ↓↓↓
     // 设置属性
