@@ -6,6 +6,8 @@
 
 一个基于 Vue 3 的元素**拖拽、缩放、旋转**组件。支持网格对齐、父容器限制、纵横比锁定、冲突检测、元素吸附与参考线，并同时兼容鼠标和触摸操作。
 
+项目规划见 [ROADMAP.md](./ROADMAP.md)。
+
 ## 在线演示
 
 [https://gausszhou.github.io/vue3-drag-resize-rotate](https://gausszhou.github.io/vue3-drag-resize-rotate)
