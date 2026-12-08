@@ -1,6 +1,6 @@
 # vue3-drag-resize-rotate
 
-[![Software License](https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square)](LICENSE) [![Npm Package](https://img.shields.io/npm/v/@gausszhou/vue3-drag-resize-rotate.svg)](https://www.npmjs.com/package/@gausszhou/vue3-drag-resize-rotate)
+[![Software License](https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square)](LICENSE) [![Npm Package](https://img.shields.io/npm/v/@gausszhou/vue3-drag-resize-rotate.svg)](https://www.npmjs.com/package/@gausszhou/vue3-drag-resize-rotate) [![CI](https://github.com/gausszhou/vue3-drag-resize-rotate/actions/workflows/ci.yml/badge.svg)](https://github.com/gausszhou/vue3-drag-resize-rotate/actions/workflows/ci.yml)
 
 ## Live Demo
 
