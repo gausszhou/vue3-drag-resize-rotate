@@ -8,7 +8,7 @@
 
 [https://gausszhou.github.io/vue3-drag-resize-rotate](https://gausszhou.github.io/vue3-drag-resize-rotate)
 
-See [ROADMAP.md](./ROADMAP.md) for the project roadmap.
+See [ROADMAP.md](./ROADMAP.md) for the project roadmap and [CHANGELOG.md](./CHANGELOG.md) for release notes.
 
 ## Quick Start
 
