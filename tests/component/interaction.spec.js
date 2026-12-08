@@ -226,6 +226,73 @@ describe("VueDragResizeRotate 交互行为", () => {
       expect(result).toBe(false);
       expect(wrapper.vm.resizing).toBe(false);
     });
+
+    it("缩小越过固定角点时保持位置不变（#44）", () => {
+      wrapper = mountComponent({ w: 200, h: 200, minWidth: 50, minHeight: 50 });
+      sizeOf(wrapper.element, 200, 200, 0, 0);
+
+      wrapper.vm.handleDown("br", { type: "mousedown", pageX: 200, pageY: 200, which: 1 });
+      moveTo(wrapper, -100, -100);
+
+      expect(wrapper.vm.left).toBe(0);
+      expect(wrapper.vm.top).toBe(0);
+      expect(wrapper.vm.width).toBe(50);
+      expect(wrapper.vm.height).toBe(50);
+    });
+
+    it("从左上角反向缩小越过右下角时保持右下角固定（#44）", () => {
+      wrapper = mountComponent({ w: 200, h: 200, minWidth: 50, minHeight: 50 });
+      sizeOf(wrapper.element, 200, 200, 0, 0);
+
+      wrapper.vm.handleDown("tl", { type: "mousedown", pageX: 0, pageY: 0, which: 1 });
+      moveTo(wrapper, 300, 300);
+
+      expect(wrapper.vm.left).toBe(150);
+      expect(wrapper.vm.top).toBe(150);
+      expect(wrapper.vm.width).toBe(50);
+      expect(wrapper.vm.height).toBe(50);
+    });
+
+    it("页面滚动后父容器内 resize 仍能继续放大（#40）", () => {
+      const originalPageYOffset = window.pageYOffset;
+      Object.defineProperty(window, "pageYOffset", {
+        configurable: true,
+        get: () => 100
+      });
+      try {
+        mockDefaultStyles(300, 300);
+        wrapper = mountComponent({ parent: true, w: 100, h: 100 });
+        // 页面滚动 100px 后，父容器在视口中的位置是 -100
+        sizeOf(wrapper.vm.$el.parentNode, 300, 300, 0, -100);
+
+        wrapper.vm.handleDown("br", { type: "mousedown", pageX: 200, pageY: 200, which: 1 });
+        expect(wrapper.vm.parentY).toBe(0);
+
+        // 鼠标文档坐标 350，最多应被父容器底部 300 限制
+        moveTo(wrapper, 250, 350);
+        expect(wrapper.vm.height).toBe(200);
+      } finally {
+        Object.defineProperty(window, "pageYOffset", {
+          configurable: true,
+          get: () => originalPageYOffset
+        });
+      }
+    });
+
+    it('w/h 为 "auto" 时 resize 后应用实际像素尺寸（#42）', async () => {
+      wrapper = mountComponent({ w: "auto", h: "auto" });
+      await wrapper.vm.$nextTick();
+      sizeOf(wrapper.element, 200, 200, 0, 0);
+
+      wrapper.vm.handleDown("br", { type: "mousedown", pageX: 200, pageY: 200, which: 1 });
+      moveTo(wrapper, 250, 250);
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.vm.width).toBe(250);
+      expect(wrapper.vm.height).toBe(250);
+      expect(wrapper.element.style.width).toBe("250px");
+      expect(wrapper.element.style.height).toBe("250px");
+    });
   });
 
   describe("旋转", () => {

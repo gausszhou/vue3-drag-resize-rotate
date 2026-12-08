@@ -665,11 +665,14 @@ export default {
     },
     // 获取父元素大小
     getParentSize() {
+      // 统一换算到文档坐标，与鼠标的 pageX/pageY 保持一致（修复页面滚动后 resize 被限制）
+      const scrollX = window.pageXOffset || document.documentElement.scrollLeft || 0;
+      const scrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
       if (this.parent === true) {
         const style = window.getComputedStyle(this.$el.parentNode, null);
         const rect = this.$el.parentNode.getBoundingClientRect();
-        this.parentX = rect.x;
-        this.parentY = rect.y;
+        this.parentX = rect.x + scrollX;
+        this.parentY = rect.y + scrollY;
         return [
           Math.round(parseFloat(style.getPropertyValue("width"), 10)),
           Math.round(parseFloat(style.getPropertyValue("height"), 10)),
@@ -680,6 +683,9 @@ export default {
         if (!(parentNode instanceof HTMLElement)) {
           throw new Error(`The selector ${this.parent} does not match any element`);
         }
+        const rect = parentNode.getBoundingClientRect();
+        this.parentX = rect.x + scrollX;
+        this.parentY = rect.y + scrollY;
         return [parentNode.offsetWidth, parentNode.offsetHeight];
       }
       return [null, null];
@@ -834,6 +840,10 @@ export default {
       this.mouseClickPosition.bottom = this.bottom;
       this.mouseClickPosition.width = this.width;
       this.mouseClickPosition.height = this.height;
+      // 开始 resize 时刷新父容器坐标，避免页面滚动后使用旧位置
+      if (this.parent) {
+        this.getParentSize();
+      }
       // 计算边界
       this.bounds = this.calcResizeLimits();
       // 添加事件
@@ -1109,6 +1119,9 @@ export default {
         Vc = { x: CX.x - Fixed.x, y: CX.y - Fixed.y };
         scaleB = (Va.x * Vb.x + Va.y * Vb.y) / (Math.pow(Vb.x, 2) + Math.pow(Vb.y, 2));
         scaleC = (Va.x * Vc.x + Va.y * Vc.y) / (Math.pow(Vc.x, 2) + Math.pow(Vc.y, 2));
+        // 不允许越过固定角点翻转，否则尺寸会被算成绝对值导致元素整体位移
+        scaleB = Math.max(0, scaleB);
+        scaleC = Math.max(0, scaleC);
         Vw = { x: Vb.x * scaleB, y: Vb.y * scaleB };
         Vh = { x: Vc.x * scaleC, y: Vc.y * scaleC };
         // 反推宽高
@@ -1117,8 +1130,6 @@ export default {
         newW = Math.sqrt(Math.pow(Vw.x, 2) + Math.pow(Vw.y, 2));
         newH = Math.sqrt(Math.pow(Vh.x, 2) + Math.pow(Vh.y, 2));
       }
-      this.left = newX - newW / 2;
-      this.top = newY - newH / 2;
       // 大小限制
       newW = restrictToBounds(newW, this.minW || 0, this.maxW);
       newH = restrictToBounds(newH, this.minH || 0, this.maxH);
@@ -1135,8 +1146,40 @@ export default {
           newH = newW / this.aspectFactor;
         }
       }
+      // 位置计算：顶点手柄以固定角点为锚点，避免钳制尺寸后元素漂移
+      if (["tl", "tr", "bl", "br"].includes(handle)) {
+        const originW = this.mouseClickPosition.width || 1;
+        const originH = this.mouseClickPosition.height || 1;
+        const ux = (TR.x - TL.x) / originW;
+        const uy = (TR.y - TL.y) / originW;
+        const vx = (BL.x - TL.x) / originH;
+        const vy = (BL.y - TL.y) / originH;
+        let centerX;
+        let centerY;
+        if (handle === "tl") {
+          centerX = BR.x - (ux * newW) / 2 - (vx * newH) / 2;
+          centerY = BR.y - (uy * newW) / 2 - (vy * newH) / 2;
+        } else if (handle === "tr") {
+          centerX = BL.x + (ux * newW) / 2 - (vx * newH) / 2;
+          centerY = BL.y + (uy * newW) / 2 - (vy * newH) / 2;
+        } else if (handle === "bl") {
+          centerX = TR.x - (ux * newW) / 2 + (vx * newH) / 2;
+          centerY = TR.y - (uy * newW) / 2 + (vy * newH) / 2;
+        } else {
+          centerX = TL.x + (ux * newW) / 2 + (vx * newH) / 2;
+          centerY = TL.y + (uy * newW) / 2 + (vy * newH) / 2;
+        }
+        this.left = centerX - newW / 2;
+        this.top = centerY - newH / 2;
+      } else {
+        this.left = newX - newW / 2;
+        this.top = newY - newH / 2;
+      }
       this.width = newW;
       this.height = newH;
+      // w/h 为 auto 时，resize 后改用实际像素尺寸
+      this.widthTouched = true;
+      this.heightTouched = true;
       $emit(this, "resizing", this.left, this.top, this.width, this.height);
     },
     changeWidth(val) {
