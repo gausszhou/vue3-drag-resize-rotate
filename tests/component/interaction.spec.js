@@ -1,5 +1,19 @@
 import { flushPromises } from "@vue/test-utils";
 import { mountComponent, mockDefaultStyles, sizeOf } from "../helpers/mount";
+import { rotatedPoint } from "@/components/vue-drag-resize-rotate/utils/fns";
+
+function getRotatedCorner(vm, which) {
+  const centerX = vm.left + vm.width / 2;
+  const centerY = vm.top + vm.height / 2;
+  const corners = {
+    tl: [vm.left, vm.top],
+    tr: [vm.left + vm.width, vm.top],
+    br: [vm.left + vm.width, vm.top + vm.height],
+    bl: [vm.left, vm.top + vm.height]
+  };
+  const [x, y] = corners[which];
+  return rotatedPoint(centerX, centerY, x, y, vm.rotate);
+}
 
 function mousedownOnElement(wrapper, pageX = 100, pageY = 100, target) {
   wrapper.vm.elementMouseDown({
@@ -292,6 +306,49 @@ describe("VueDragResizeRotate 交互行为", () => {
       expect(wrapper.vm.height).toBe(250);
       expect(wrapper.element.style.width).toBe("250px");
       expect(wrapper.element.style.height).toBe("250px");
+    });
+
+    describe("旋转 + 纵横比（#25）", () => {
+      const cases = [
+        { handle: "br", fixed: "tl", du: 1, dv: 1 },
+        { handle: "tr", fixed: "bl", du: 1, dv: -1 },
+        { handle: "bl", fixed: "tr", du: -1, dv: 1 },
+        { handle: "tl", fixed: "br", du: -1, dv: -1 }
+      ];
+
+      cases.forEach(({ handle, fixed, du, dv }) => {
+        it(`${handle} 在多个角度下保持 ${fixed} 角固定且比例不变`, () => {
+          [0, 30, 45, 90].forEach(angle => {
+            const local = mountComponent({ w: 200, h: 100, r: angle, lockAspectRatio: true });
+            try {
+              sizeOf(local.element, 200, 100, 0, 0);
+              const rad = (angle * Math.PI) / 180;
+              const u = { x: Math.cos(rad), y: Math.sin(rad) };
+              const v = { x: -Math.sin(rad), y: Math.cos(rad) };
+              const start = getRotatedCorner(local.vm, handle);
+              local.vm.handleDown(handle, {
+                type: "mousedown",
+                pageX: start.x,
+                pageY: start.y,
+                which: 1
+              });
+              const before = getRotatedCorner(local.vm, fixed);
+              local.vm.move({
+                type: "mousemove",
+                pageX: start.x + du * 40 * u.x + dv * 20 * v.x,
+                pageY: start.y + du * 40 * u.y + dv * 20 * v.y
+              });
+              const after = getRotatedCorner(local.vm, fixed);
+
+              expect(after.x).toBeCloseTo(before.x, 4);
+              expect(after.y).toBeCloseTo(before.y, 4);
+              expect(local.vm.width / local.vm.height).toBeCloseTo(2, 4);
+            } finally {
+              local.unmount();
+            }
+          });
+        });
+      });
     });
   });
 
