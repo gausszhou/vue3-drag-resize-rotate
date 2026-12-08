@@ -2,6 +2,7 @@
 node_modules
 dist
 lib
+coverage
 package-lock.json
 
 # local env files
